@@ -34,7 +34,7 @@ userRouter.get("/user/connections", userAuth, async (req, res) => {
     })
       .populate("senderId", USER_DATA)
       .populate("receiverId", USER_DATA);
-    if (connection.length === 0) {
+    if (connections.length === 0) {
       throw new Error("No connections found!");
     }
     res.json({ message: "Data fetched successfully!", data: connections });

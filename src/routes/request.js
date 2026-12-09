@@ -58,7 +58,7 @@ connectionRequestRouter.post(
       const connectionRequest = await ConnectionRequest.findOne({
         status: "interested",
         receiverId: loggedInUser._id,
-        _id: requestId,
+        senderId: requestId,
       });
       if (!connectionRequest) {
         throw new Error("No connections found");

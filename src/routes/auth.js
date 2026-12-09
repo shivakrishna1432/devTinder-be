@@ -4,7 +4,16 @@ const User = require("../models/user");
 const authRouter = express.Router();
 
 authRouter.post("/signup", async (req, res) => {
-  const { firstName, lastName, email, password } = req.body;
+  const {
+    firstName,
+    lastName,
+    email,
+    password,
+    age,
+    gender,
+    about,
+    photoUrl,
+  } = req.body;
 
   try {
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -13,6 +22,10 @@ authRouter.post("/signup", async (req, res) => {
       lastName,
       email,
       password: hashedPassword,
+      age,
+      gender,
+      about,
+      photoUrl,
     });
     await user.save();
     res.send("user details saved successfully");
@@ -32,12 +45,12 @@ authRouter.post("/login", async (req, res) => {
     if (isPasswordMatched) {
       const token = await user.getJwt();
       res.cookie("token", token);
-      res.send("login Successful!!!");
+      res.json({ message: "login Successful!!!", user });
     } else {
       throw new Error("Invalid email or password");
     }
   } catch (err) {
-    res.status(400).send("ERROR : " + err.message);
+    res.status(400).json({ message: err.message });
   }
 });
 authRouter.post("/logout", (req, res) => {
