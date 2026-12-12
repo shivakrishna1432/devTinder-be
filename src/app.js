@@ -12,6 +12,12 @@ const connectionRequestRouter = require("./routes/request");
 const userRouter = require("./routes/user");
 
 const app = express();
+app.disable("etag");
+
+app.use((req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 
 app.disable("x-powered-by");
 
