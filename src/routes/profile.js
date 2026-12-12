@@ -7,53 +7,103 @@ const validator = require("validator");
 
 const profileRouter = express.Router();
 
-profileRouter.get("/profile/view", userAuth, async (req, res) => {
-  try {
-    const loggedInUser = req.user;
-    res.send(loggedInUser);
-  } catch (err) {
-    res.status(400).send("ERROR : " + err.message);
-  }
+profileRouter.get("/profile/view", userAuth, (req, res) => {
+  return res.status(200).json({
+    message: "Profile fetched successfully",
+    data: req.user,
+  });
 });
 
 profileRouter.patch("/profile/edit", userAuth, async (req, res) => {
   try {
-    const loggedInUser = req.user;
     const isEditAllowed = validateData(req.body);
+
     if (!isEditAllowed) {
-      throw new Error("failed to update the user details");
-    } else {
-      Object.keys(req.body).forEach(
-        (key) => (loggedInUser[key] = req.body[key]),
-      );
-      await loggedInUser.save();
-      res.send("User updated successfully");
+      return res.status(400).json({
+        message: "Invalid or empty profile update",
+      });
     }
+
+    const loggedInUser = req.user;
+
+    Object.keys(req.body).forEach((key) => {
+      loggedInUser[key] = req.body[key];
+    });
+
+    await loggedInUser.save();
+
+    return res.status(200).json({
+      message: "Profile updated successfully",
+      data: loggedInUser,
+    });
   } catch (err) {
-    res.status(400).send("ERROR :" + err.message);
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ message: err.message });
+    }
+
+    console.error("Profile update error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
   }
 });
 
-profileRouter.patch("/profile/forgot-password", userAuth, async (req, res) => {
+profileRouter.patch("/profile/change-password", userAuth, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email: email });
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        message: "Current password and new password are required",
+      });
+    }
+
+    if (!validator.isStrongPassword(newPassword)) {
+      return res.status(400).json({
+        message: "New password is not strong enough",
+      });
+    }
+
+    const user = await User.findById(req.user._id).select("+password");
+
     if (!user) {
-      throw new Error("User not found!! please enter valid email address");
+      return res.status(404).json({
+        message: "User not found",
+      });
     }
-    if (!validator.isStrongPassword(password)) {
-      throw new Error("password is not strong enough");
+
+    const isPasswordMatched = await bcrypt.compare(
+      currentPassword,
+      user.password,
+    );
+
+    if (!isPasswordMatched) {
+      return res.status(401).json({
+        message: "Current password is incorrect",
+      });
     }
-    const isSamePassword = await bcrypt.compare(password, user.password);
+
+    const isSamePassword = await bcrypt.compare(newPassword, user.password);
+
     if (isSamePassword) {
-      throw new Error("New password should not same as old password");
+      return res.status(400).json({
+        message: "New password must be different from current password",
+      });
     }
-    const newPasswordHash = await bcrypt.hash(password, 10);
-    user.password = newPasswordHash;
+
+    user.password = await bcrypt.hash(newPassword, 10);
     await user.save();
-    res.send("Password updated successfully");
+
+    return res.status(200).json({
+      message: "Password updated successfully",
+    });
   } catch (err) {
-    res.status(400).send("ERROR : " + err.message);
+    console.error("Password update error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
   }
 });
 

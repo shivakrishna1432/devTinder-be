@@ -12,11 +12,15 @@ const connectionRequestSchema = new mongoose.Schema(
       required: true,
       ref: "User",
     },
+    userPair: {
+      type: String,
+      required: true,
+    },
     status: {
       type: String,
       enum: {
         values: ["interested", "ignored", "accepted", "rejected"],
-        message: `{VALUE} is invalid status`,
+        message: "{VALUE} is invalid status",
       },
       required: true,
     },
@@ -24,18 +28,16 @@ const connectionRequestSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-connectionRequestSchema.index({ receiverId: 1, senderId: 1 });
+connectionRequestSchema.index({ userPair: 1 }, { unique: true });
 
-connectionRequestSchema.pre("save", function () {
-  const connectionRequest = this;
-  if (connectionRequest.receiverId.equals(connectionRequest.senderId)) {
-    throw new Error("You can't send connection request to yourself!");
+connectionRequestSchema.pre("validate", function () {
+  if (this.senderId.equals(this.receiverId)) {
+    throw new Error("You can't send a connection request to yourself!");
   }
+
+  const ids = [this.senderId.toString(), this.receiverId.toString()].sort();
+
+  this.userPair = ids.join("_");
 });
 
-const ConnectionRequest = new mongoose.model(
-  "connectionRequest",
-  connectionRequestSchema,
-);
-
-module.exports = ConnectionRequest;
+module.exports = mongoose.model("ConnectionRequest", connectionRequestSchema);

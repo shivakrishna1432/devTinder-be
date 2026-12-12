@@ -29,11 +29,7 @@ const userSchema = new mongoose.Schema(
     password: {
       type: String,
       required: true,
-      validate(value) {
-        if (!validator.isStrongPassword(value)) {
-          throw new Error("Please enter strong password");
-        }
-      },
+      select: false,
     },
     gender: {
       type: String,
@@ -72,11 +68,14 @@ userSchema.methods.compareUserPassword = async function (inputPassword) {
   return isPasswordMatched;
 };
 
-userSchema.methods.getJwt = async function () {
-  const token = await jwt.sign({ _id: this._id }, "secret_token", {
+userSchema.methods.getJwt = function () {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+
+  return jwt.sign({ _id: this._id }, process.env.JWT_SECRET, {
     expiresIn: "7d",
   });
-  return token;
 };
 
 module.exports = mongoose.model("User", userSchema);

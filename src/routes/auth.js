@@ -1,18 +1,52 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
 const User = require("../models/user");
+const validator = require("validator");
+
 const authRouter = express.Router();
 
-authRouter.post("/signup", async (req, res) => {
-  const { firstName, lastName, email, password, age, gender, about, photoUrl } =
-    req.body;
+const isProduction = process.env.NODE_ENV === "production";
 
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: "lax",
+  path: "/",
+};
+
+authRouter.post("/signup", async (req, res) => {
   try {
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const user = new User({
+    const {
       firstName,
       lastName,
       email,
+      password,
+      age,
+      gender,
+      about,
+      photoUrl,
+    } = req.body;
+
+    if (!firstName || !email || !password) {
+      return res.status(400).json({
+        message: "First name, email and password are required",
+      });
+    }
+    if (!validator.isStrongPassword(password)) {
+      return res.status(400).json({
+        message:
+          "Password must contain at least 8 characters, including uppercase, lowercase, number and symbol",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = new User({
+      firstName,
+      lastName,
+      email: normalizedEmail,
       password: hashedPassword,
       age,
       gender,
@@ -22,48 +56,84 @@ authRouter.post("/signup", async (req, res) => {
 
     await user.save();
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "User registered successfully",
     });
   } catch (err) {
-    res.status(400).json({
-      message: "Error in saving user: " + err.message,
+    if (err.code === 11000) {
+      return res.status(409).json({
+        message: "Email already registered",
+      });
+    }
+
+    if (err.name === "ValidationError") {
+      return res.status(400).json({
+        message: err.message,
+      });
+    }
+
+    console.error("Signup error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error",
     });
   }
 });
 
 authRouter.post("/login", async (req, res) => {
-  const { email, password } = req.body;
   try {
-    const user = await User.findOne({ email: email });
-    if (!user) {
-      throw new Error("invalid email or password");
-    }
-    const isPasswordMatched = await user.compareUserPassword(password);
-    if (isPasswordMatched) {
-      const token = await user.getJwt();
-      res.cookie("token", token, {
-        httpOnly: true,
-        secure: false,
-        sameSite: "lax",
-      });
-      const userObject = user.toObject();
-      delete userObject.password;
+    const { email, password } = req.body;
 
-      res.json({
-        message: "Login successful",
-        user: userObject,
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required",
       });
-    } else {
-      throw new Error("Invalid email or password");
     }
+
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select("+password");
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
+    }
+
+    const isPasswordMatched = await user.compareUserPassword(password);
+
+    if (!isPasswordMatched) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
+    }
+
+    const token = user.getJwt();
+
+    res.cookie("token", token, cookieOptions);
+
+    const userObject = user.toObject();
+    delete userObject.password;
+
+    return res.status(200).json({
+      message: "Login successful",
+      user: userObject,
+    });
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    console.error("Login error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
   }
 });
+
 authRouter.post("/logout", (req, res) => {
-  res.cookie("token", null, { expires: new Date(Date.now()) });
-  res.send("Logout successful!!");
+  res.clearCookie("token", cookieOptions);
+
+  return res.status(200).json({
+    message: "Logout successful",
+  });
 });
 
 module.exports = authRouter;

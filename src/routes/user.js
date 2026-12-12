@@ -6,71 +6,97 @@ const User = require("../models/user");
 
 const USER_DATA = ["firstName", "lastName", "about", "photoUrl"];
 
+// Received connection requests
 userRouter.get("/user/requests/received", userAuth, async (req, res) => {
   try {
-    const loggedinUser = req.user;
     const connectionRequests = await ConnectionRequest.find({
       status: "interested",
-      receiverId: loggedinUser._id,
+      receiverId: req.user._id,
     }).populate("senderId", USER_DATA);
-    if (connectionRequests.length === 0) {
-      throw new Error("No connections found!");
-    }
-    res.json({
+
+    return res.status(200).json({
       message: "Data fetched successfully!",
       data: connectionRequests,
     });
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    console.error("Received requests error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
   }
 });
 
+// Accepted connections
 userRouter.get("/user/connections", userAuth, async (req, res) => {
   try {
-    const loggedinUser = req.user;
     const connections = await ConnectionRequest.find({
       status: "accepted",
-      $or: [{ receiverId: loggedinUser._id }, { senderId: loggedinUser._id }],
+      $or: [{ receiverId: req.user._id }, { senderId: req.user._id }],
     })
       .populate("senderId", USER_DATA)
       .populate("receiverId", USER_DATA);
-    if (connections.length === 0) {
-      throw new Error("No connections found!");
-    }
-    res.json({ message: "Data fetched successfully!", data: connections });
+
+    return res.status(200).json({
+      message: "Data fetched successfully!",
+      data: connections,
+    });
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    console.error("Connections error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
   }
 });
 
+// Feed
 userRouter.get("/feed", userAuth, async (req, res) => {
   try {
-    const loggedinUser = req.user;
-    const { page } = req.query || 1;
-    let { limit } = req.query || 10;
-    limit > 50 ? 50 : limit;
+    const loggedInUser = req.user;
+
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+
+    const requestedLimit = Number.parseInt(req.query.limit, 10) || 10;
+
+    const limit = Math.min(50, Math.max(1, requestedLimit));
+
     const skip = (page - 1) * limit;
+
     const connections = await ConnectionRequest.find({
-      $or: [{ senderId: loggedinUser._id }, { receiverId: loggedinUser._id }],
+      $or: [{ senderId: loggedInUser._id }, { receiverId: loggedInUser._id }],
+    }).select("senderId receiverId");
+
+    const hideUsersFromFeed = new Set([loggedInUser._id.toString()]);
+
+    connections.forEach((connection) => {
+      hideUsersFromFeed.add(connection.senderId.toString());
+      hideUsersFromFeed.add(connection.receiverId.toString());
     });
-    const hideUsersFromFeed = new Set();
-    connections.forEach((user) => {
-      hideUsersFromFeed.add(user.senderId.toString());
-      hideUsersFromFeed.add(user.receiverId.toString());
-      hideUsersFromFeed.add(loggedinUser._id.toString());
-    });
+
     const users = await User.find({
       _id: { $nin: Array.from(hideUsersFromFeed) },
     })
       .select(USER_DATA)
+      .sort({ _id: 1 })
       .skip(skip)
       .limit(limit);
-    if (users.length === 0) {
-      throw new Error("No users found!");
-    }
-    res.json({ message: "Data fetched successfully!", data: users });
+
+    return res.status(200).json({
+      message: "Data fetched successfully!",
+      data: users,
+      pagination: {
+        page,
+        limit,
+        count: users.length,
+      },
+    });
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    console.error("Feed error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error",
+    });
   }
 });
 
