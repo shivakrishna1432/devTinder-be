@@ -4,16 +4,8 @@ const User = require("../models/user");
 const authRouter = express.Router();
 
 authRouter.post("/signup", async (req, res) => {
-  const {
-    firstName,
-    lastName,
-    email,
-    password,
-    age,
-    gender,
-    about,
-    photoUrl,
-  } = req.body;
+  const { firstName, lastName, email, password, age, gender, about, photoUrl } =
+    req.body;
 
   try {
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -27,10 +19,16 @@ authRouter.post("/signup", async (req, res) => {
       about,
       photoUrl,
     });
+
     await user.save();
-    res.send("user details saved successfully");
+
+    res.status(201).json({
+      message: "User registered successfully",
+    });
   } catch (err) {
-    res.status(400).send("Error in saving user:" + err.message);
+    res.status(400).json({
+      message: "Error in saving user: " + err.message,
+    });
   }
 });
 
@@ -44,8 +42,18 @@ authRouter.post("/login", async (req, res) => {
     const isPasswordMatched = await user.compareUserPassword(password);
     if (isPasswordMatched) {
       const token = await user.getJwt();
-      res.cookie("token", token);
-      res.json({ message: "login Successful!!!", user });
+      res.cookie("token", token, {
+        httpOnly: true,
+        secure: false,
+        sameSite: "lax",
+      });
+      const userObject = user.toObject();
+      delete userObject.password;
+
+      res.json({
+        message: "Login successful",
+        user: userObject,
+      });
     } else {
       throw new Error("Invalid email or password");
     }
