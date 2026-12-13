@@ -27,18 +27,28 @@ authRouter.post("/signup", async (req, res) => {
       photoUrl,
     } = req.body;
 
-    if (!firstName || !email || !password) {
+    if (
+      typeof firstName !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string"
+    ) {
       return res.status(400).json({
-        message: "First name, email and password are required",
+        message: "Invalid input",
       });
     }
+
     if (!validator.isStrongPassword(password)) {
       return res.status(400).json({
         message:
           "Password must contain at least 8 characters, including uppercase, lowercase, number and symbol",
       });
     }
-
+    const normalizedFirstName = firstName.trim();
+    if (normalizedFirstName.length < 2 || normalizedFirstName.length > 30) {
+      return res.status(400).json({
+        message: "First name must be between 2 and 30 characters",
+      });
+    }
     const normalizedEmail = email.trim().toLowerCase();
 
     const hashedPassword = await bcrypt.hash(password, 10);

@@ -10,9 +10,13 @@ const userSchema = new mongoose.Schema(
       required: true,
       minLength: 4,
       maxLength: 12,
+      trim: true,
     },
     lastName: {
       type: String,
+      trim: true,
+      maxLength: 20,
+      default: "",
     },
     email: {
       type: String,
@@ -41,22 +45,44 @@ const userSchema = new mongoose.Schema(
     age: {
       type: Number,
       min: 18,
+      max: 100,
     },
     photoUrl: {
       type: String,
+      trim: true,
       default:
         "https://thumbs.dreamstime.com/b/default-avatar-profile-icon-vector-social-media-user-image-182145777.jpg",
-      validate(value) {
-        if (!validator.isURL(value)) {
-          throw new Error("Invalid photo url");
-        }
+      validate: {
+        validator: (value) =>
+          validator.isURL(value, {
+            protocols: ["http", "https"],
+            require_protocol: true,
+          }),
+        message: "Invalid photo URL",
       },
     },
 
     skills: {
-      type: [String],
+      type: [
+        {
+          type: String,
+          trim: true,
+          minLength: 1,
+          maxLength: 30,
+        },
+      ],
+      default: [],
+      validate: {
+        validator: (value) =>
+          value.length <= 15 &&
+          new Set(value.map((skill) => skill.toLowerCase())).size ===
+            value.length,
+        message: "Maximum 15 unique skills are allowed",
+      },
     },
     about: {
+      trim: true,
+      maxLength: 300,
       type: String,
       default: "Passionate developer who loves coding and learning new things.",
     },
@@ -75,6 +101,7 @@ userSchema.methods.getJwt = function () {
 
   return jwt.sign({ _id: this._id }, process.env.JWT_SECRET, {
     expiresIn: "7d",
+    algorithm: "HS256",
   });
 };
 

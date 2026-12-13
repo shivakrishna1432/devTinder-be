@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/user");
 
 const userAuth = async (req, res, next) => {
@@ -15,7 +16,20 @@ const userAuth = async (req, res, next) => {
       throw new Error("JWT_SECRET is not configured");
     }
 
-    const decodedMessage = jwt.verify(token, process.env.JWT_SECRET);
+    const decodedMessage = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
+
+    if (
+      !decodedMessage ||
+      typeof decodedMessage !== "object" ||
+      !mongoose.Types.ObjectId.isValid(decodedMessage._id)
+    ) {
+      return res.status(401).json({
+        message: "Invalid authentication token.",
+      });
+    }
+
     const user = await User.findById(decodedMessage._id);
 
     if (!user) {
