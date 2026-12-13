@@ -21,7 +21,6 @@ app.use((req, res, next) => {
 
 app.disable("x-powered-by");
 
-// CORS is required only for local frontend development.
 if (process.env.NODE_ENV !== "production") {
   app.use(
     cors({

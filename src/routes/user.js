@@ -6,7 +6,6 @@ const User = require("../models/user");
 
 const USER_DATA = ["firstName", "lastName", "about", "photoUrl"];
 
-// Received connection requests
 userRouter.get("/user/requests/received", userAuth, async (req, res) => {
   try {
     const connectionRequests = await ConnectionRequest.find({
@@ -27,7 +26,6 @@ userRouter.get("/user/requests/received", userAuth, async (req, res) => {
   }
 });
 
-// Accepted connections
 userRouter.get("/user/connections", userAuth, async (req, res) => {
   try {
     const connections = await ConnectionRequest.find({
@@ -50,7 +48,6 @@ userRouter.get("/user/connections", userAuth, async (req, res) => {
   }
 });
 
-// Feed
 userRouter.get("/feed", userAuth, async (req, res) => {
   try {
     const loggedInUser = req.user;

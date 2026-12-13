@@ -10,7 +10,6 @@ const createUserPair = (userId1, userId2) => {
   return [userId1.toString(), userId2.toString()].sort().join("_");
 };
 
-// Send connection request
 connectionRequestRouter.post(
   "/request/send/:status/:userId",
   userAuth,
@@ -105,7 +104,6 @@ connectionRequestRouter.post(
   },
 );
 
-// Accept or reject connection request
 connectionRequestRouter.post(
   "/request/review/:status/:requestId",
   userAuth,

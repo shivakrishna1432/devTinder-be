@@ -8,45 +8,49 @@ const userSchema = new mongoose.Schema(
     firstName: {
       type: String,
       required: true,
-      minLength: 4,
-      maxLength: 12,
       trim: true,
+      minLength: 2,
+      maxLength: 30,
     },
+
     lastName: {
       type: String,
       trim: true,
-      maxLength: 20,
+      maxLength: 30,
       default: "",
     },
+
     email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
       trim: true,
-      validate(value) {
-        if (!validator.isEmail(value)) {
-          throw new Error("invalid email address");
-        }
+      maxLength: 254,
+      validate: {
+        validator: (value) => validator.isEmail(value),
+        message: "Invalid email address",
       },
     },
+
     password: {
       type: String,
       required: true,
       select: false,
     },
+
     gender: {
       type: String,
-      enum: {
-        values: ["male", "female", "others"],
-        message: "Invalid gender type",
-      },
+      enum: ["male", "female", "others"],
+      default: "others",
     },
+
     age: {
       type: Number,
       min: 18,
       max: 100,
     },
+
     photoUrl: {
       type: String,
       trim: true,
@@ -80,18 +84,21 @@ const userSchema = new mongoose.Schema(
         message: "Maximum 15 unique skills are allowed",
       },
     },
+
     about: {
+      type: String,
       trim: true,
       maxLength: 300,
-      type: String,
       default: "Passionate developer who loves coding and learning new things.",
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+  },
 );
+
 userSchema.methods.compareUserPassword = async function (inputPassword) {
-  const isPasswordMatched = await bcrypt.compare(inputPassword, this.password);
-  return isPasswordMatched;
+  return bcrypt.compare(inputPassword, this.password);
 };
 
 userSchema.methods.getJwt = function () {
