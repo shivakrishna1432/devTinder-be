@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcrypt");
 const User = require("../models/user");
 const validator = require("validator");
+const { run } = require("../utils/SesEmail");
 
 const authRouter = express.Router();
 
@@ -65,6 +66,7 @@ authRouter.post("/signup", async (req, res) => {
     });
 
     await user.save();
+    await run(process.env.SES_EMAIL, user.firstName);
 
     return res.status(201).json({
       message: "User registered successfully",
