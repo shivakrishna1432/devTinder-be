@@ -43,13 +43,9 @@ const run = async (toAddress, firstName) => {
 
   try {
     return await sesClient.send(sendEmailCommand);
-  } catch (caught) {
-    if (caught instanceof Error && caught.name === "MessageRejected") {
-      /** @type { import('@aws-sdk/client-ses').MessageRejected} */
-      const messageRejectedError = caught;
-      return messageRejectedError;
-    }
-    throw caught;
+  } catch (error) {
+    console.error("SES email failed:", error.name, error.message);
+    throw error;
   }
 };
 module.exports = { run };

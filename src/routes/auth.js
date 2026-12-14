@@ -66,7 +66,11 @@ authRouter.post("/signup", async (req, res) => {
     });
 
     await user.save();
-    await run(process.env.SES_EMAIL, user.firstName);
+    await user.save();
+
+    run("aryannn1002@gmail.com", user.firstName).catch((err) => {
+      console.error("Welcome email failed:", err.name, err.message);
+    });
 
     return res.status(201).json({
       message: "User registered successfully",
