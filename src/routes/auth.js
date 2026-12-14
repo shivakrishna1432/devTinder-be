@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const User = require("../models/user");
 const validator = require("validator");
 const { run } = require("../utils/SesEmail");
+const { welcomeEmailTemplate } = require("../utils/emailTemplates");
 
 const authRouter = express.Router();
 
@@ -55,7 +56,7 @@ authRouter.post("/signup", async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = new User({
-      firstName,
+      firstName: normalizedFirstName,
       lastName,
       email: normalizedEmail,
       password: hashedPassword,
@@ -66,9 +67,11 @@ authRouter.post("/signup", async (req, res) => {
     });
 
     await user.save();
-    await user.save();
 
-    run("aryannn1002@gmail.com", user.firstName).catch((err) => {
+    run(
+      process.env.SES_TEST_RECIPIENT,
+      welcomeEmailTemplate(user.firstName),
+    ).catch((err) => {
       console.error("Welcome email failed:", err.name, err.message);
     });
 

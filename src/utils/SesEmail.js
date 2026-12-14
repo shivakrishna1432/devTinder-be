@@ -1,51 +1,48 @@
 const { SendEmailCommand } = require("@aws-sdk/client-ses");
 const { sesClient } = require("./sesClient");
 
-const createSendEmailCommand = (toAddress, fromAddress, firstName) => {
+const createSendEmailCommand = (toAddress, template) => {
   return new SendEmailCommand({
     Destination: {
-      CcAddresses: [],
       ToAddresses: [toAddress],
     },
+
     Message: {
+      Subject: {
+        Charset: "UTF-8",
+        Data: template.subject,
+      },
+
       Body: {
         Html: {
           Charset: "UTF-8",
-          Data: `
-            <h2>Welcome to DevTinder, ${firstName}!</h2>
-            <p>Your account has been created successfully.</p>
-            <p>We're excited to have you in our developer community.</p>
-            <p>Happy connecting!</p>
-            <strong>Team DevTinder</strong>
-          `,
+          Data: template.html,
         },
+
         Text: {
           Charset: "UTF-8",
-          Data: `Welcome to DevTinder, ${firstName}! Your account has been created successfully. Happy connecting!`,
+          Data: template.text,
         },
       },
-      Subject: {
-        Charset: "UTF-8",
-        Data: "Welcome to DevTinder!",
-      },
     },
-    Source: fromAddress,
-    ReplyToAddresses: [],
+
+    Source: process.env.SES_FROM_EMAIL,
   });
 };
 
-const run = async (toAddress, firstName) => {
-  const sendEmailCommand = createSendEmailCommand(
-    toAddress,
-    process.env.SES_FROM_EMAIL,
-    firstName,
-  );
-
+const run = async (toAddress, template) => {
   try {
-    return await sesClient.send(sendEmailCommand);
+    const command = createSendEmailCommand(toAddress, template);
+
+    const response = await sesClient.send(command);
+
+    console.log("Email sent successfully:", response.MessageId);
+
+    return response;
   } catch (error) {
     console.error("SES email failed:", error.name, error.message);
     throw error;
   }
 };
+
 module.exports = { run };
